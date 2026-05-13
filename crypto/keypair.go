@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"fmt"
 	"math/big"
 
 	"github.com/brianliu-sysu/x-chain/types"
@@ -47,6 +48,10 @@ func (p *PublicKey) Address() types.Address {
 	return types.Address(compressed[len(compressed)-20:])
 }
 
-func (s *Signature) Verify(data []byte, pubKey *PublicKey) bool {
-	return ecdsa.Verify(pubKey.PublicKey, data[:], s.R, s.S)
+func (s *Signature) Verify(data []byte, pubKey *PublicKey) error {
+	ok := ecdsa.Verify(pubKey.PublicKey, data[:], s.R, s.S)
+	if !ok {
+		return fmt.Errorf("signature verification failed")
+	}
+	return nil
 }

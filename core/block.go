@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"encoding/gob"
+	"fmt"
 
 	"github.com/brianliu-sysu/x-chain/crypto"
 	"github.com/brianliu-sysu/x-chain/types"
@@ -68,9 +69,9 @@ func (b *Block) Sign(privKey *crypto.PrivateKey) error {
 	return nil
 }
 
-func (b *Block) Verify() bool {
+func (b *Block) Verify() error {
 	if b.Signature == nil {
-		return false
+		return fmt.Errorf("signature is nil")
 	}
 	return b.Signature.Verify(b.Bytes(), b.Validator)
 }

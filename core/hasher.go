@@ -15,7 +15,11 @@ type Hasher[T any] interface {
 type BlockHasher struct {
 }
 
-func (h *BlockHasher) Hash(b *Header) types.Hash {
+func NewBlockHasher() *BlockHasher {
+	return &BlockHasher{}
+}
+
+func (h *BlockHasher) Hash(b *Block) types.Hash {
 	hash := sha256.New()
 	hash.Write(b.Bytes())
 	return types.Hash(hash.Sum(nil))

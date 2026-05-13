@@ -20,8 +20,8 @@ func TestTransaction(t *testing.T) {
 
 	err := tx.Sign(privateKey)
 	assert.NoError(t, err)
-	assert.True(t, tx.Verify())
+	assert.Nil(t, tx.Verify())
 
 	tx.Data = []byte("hello world 2")
-	assert.False(t, tx.Verify())
+	assert.NotNil(t, tx.Verify())
 }

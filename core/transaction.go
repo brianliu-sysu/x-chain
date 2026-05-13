@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"io"
 
 	"github.com/brianliu-sysu/x-chain/crypto"
@@ -37,9 +38,9 @@ func (t *Transaction) Sign(privKey *crypto.PrivateKey) error {
 	return nil
 }
 
-func (t *Transaction) Verify() bool {
+func (t *Transaction) Verify() error {
 	if t.Signature == nil {
-		return false
+		return fmt.Errorf("signature is nil")
 	}
 	return t.Signature.Verify(t.Data, t.From)
 }
