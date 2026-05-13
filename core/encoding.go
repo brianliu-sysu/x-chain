@@ -1,6 +1,7 @@
 package core
 
 import (
+	"crypto/elliptic"
 	"encoding/gob"
 	"io"
 )
@@ -18,10 +19,11 @@ type GobTxEncoder struct {
 }
 
 func NewGobTxEncoder(w io.Writer) *GobTxEncoder {
+	gob.Register(elliptic.P256())
 	return &GobTxEncoder{w: w}
 }
 
-func (e *GobTxEncoder) Encode(tx Transaction) error {
+func (e *GobTxEncoder) Encode(tx *Transaction) error {
 	enc := gob.NewEncoder(e.w)
 	return enc.Encode(tx)
 }
@@ -31,6 +33,7 @@ type GobTxDecoder struct {
 }
 
 func NewGobTxDecoder(r io.Reader) *GobTxDecoder {
+	gob.Register(elliptic.P256())
 	return &GobTxDecoder{r: r}
 }
 

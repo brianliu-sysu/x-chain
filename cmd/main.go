@@ -15,12 +15,9 @@ func main() {
 	remoteTransport := network.NewLocalTransport(remoteAddr)
 
 	go func() {
-		timer := time.NewTicker(time.Second * 1)
 		for {
-			select {
-			case <-timer.C:
-				localTransport.SendMessage(remoteAddr, []byte("hello world"))
-			}
+			localTransport.SendMessage(remoteAddr, []byte("hello world"))
+			time.Sleep(time.Second * 1)
 		}
 	}()
 
@@ -29,8 +26,12 @@ func main() {
 		fmt.Println(err)
 	}
 
-	opts := []network.Transport{localTransport, remoteTransport}
-	server := network.NewServer(opts...)
+	opt := network.ServerOpt{
+		Transports: []network.Transport{localTransport, remoteTransport},
+		BlockTime:  time.Second * 10,
+		PrivateKey: nil,
+	}
+	server := network.NewServer(opt)
 	if err := server.Start(); err != nil {
 		fmt.Println(err)
 	}

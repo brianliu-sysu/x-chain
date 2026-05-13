@@ -2,31 +2,35 @@ package core
 
 import (
 	"fmt"
-	"io"
 
 	"github.com/brianliu-sysu/x-chain/crypto"
+	"github.com/brianliu-sysu/x-chain/types"
 )
 
 type Transaction struct {
-	From      *crypto.PublicKey
-	To        *crypto.PublicKey
+	From      crypto.PublicKey
+	To        crypto.PublicKey
 	Data      []byte
 	Value     uint64
 	Amount    uint64
 	Nonce     uint64 // used to prevent double spending
 	Signature *crypto.Signature
+
+	firstSeen int64
+
+	hash types.Hash
 }
 
 func NewTransaction() *Transaction {
 	return &Transaction{}
 }
 
-func (t *Transaction) Encode(writer io.Writer) error {
-	return nil
+func (t *Transaction) Encode(enc Encoder[*Transaction]) error {
+	return enc.Encode(t)
 }
 
-func (t *Transaction) Decode(reader io.Reader) error {
-	return nil
+func (t *Transaction) Decode(dec Decoder[*Transaction]) error {
+	return dec.Decode(t)
 }
 
 func (t *Transaction) Sign(privKey *crypto.PrivateKey) error {
@@ -42,5 +46,23 @@ func (t *Transaction) Verify() error {
 	if t.Signature == nil {
 		return fmt.Errorf("signature is nil")
 	}
-	return t.Signature.Verify(t.Data, t.From)
+	if !t.Signature.Verify(t.From, t.Data) {
+		return fmt.Errorf("signature verification failed")
+	}
+	return nil
+}
+
+func (t *Transaction) Hash(hasher Hasher[*Transaction]) types.Hash {
+	if t.hash.IsZero() {
+		t.hash = hasher.Hash(t)
+	}
+	return t.hash
+}
+
+func (t *Transaction) FirstSeen() int64 {
+	return t.firstSeen
+}
+
+func (t *Transaction) SetFirstSeen(firstSeen int64) {
+	t.firstSeen = firstSeen
 }

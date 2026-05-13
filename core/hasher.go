@@ -28,6 +28,10 @@ func (h *BlockHasher) Hash(b *Block) types.Hash {
 type TransactionHasher struct {
 }
 
+func NewTransactionHasher() *TransactionHasher {
+	return &TransactionHasher{}
+}
+
 func (h *TransactionHasher) Hash(t *Transaction) types.Hash {
 	buf := &bytes.Buffer{}
 	binary.Write(buf, binary.BigEndian, t.From)

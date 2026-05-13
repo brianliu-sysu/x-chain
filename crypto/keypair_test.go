@@ -16,7 +16,7 @@ func TestKeypairSignAndVerify(t *testing.T) {
 	data := []byte("hello world")
 	sig, err := privKey.Sign(data)
 	assert.NoError(t, err)
-	assert.Nil(t, sig.Verify(data, pubKey))
+	assert.True(t, sig.Verify(pubKey, data))
 }
 
 func TestKeypairSignAndVerifyWithDifferentData(t *testing.T) {
@@ -28,8 +28,8 @@ func TestKeypairSignAndVerifyWithDifferentData(t *testing.T) {
 	data := []byte("hello world")
 	sig, err := privKey.Sign(data)
 	assert.NoError(t, err)
-	assert.Nil(t, sig.Verify(data, pubKey))
+	assert.True(t, sig.Verify(pubKey, data))
 
 	data = []byte("hello world 2")
-	assert.NotNil(t, sig.Verify(data, pubKey))
+	assert.False(t, sig.Verify(pubKey, data))
 }

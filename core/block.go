@@ -31,7 +31,7 @@ type Block struct {
 	*Header
 	Transactions []Transaction
 
-	Validator *crypto.PublicKey
+	Validator crypto.PublicKey
 	Signature *crypto.Signature
 
 	hash types.Hash
@@ -73,5 +73,8 @@ func (b *Block) Verify() error {
 	if b.Signature == nil {
 		return fmt.Errorf("signature is nil")
 	}
-	return b.Signature.Verify(b.Bytes(), b.Validator)
+	if !b.Signature.Verify(b.Validator, b.Bytes()) {
+		return fmt.Errorf("signature verification failed")
+	}
+	return nil
 }

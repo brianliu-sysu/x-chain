@@ -4,7 +4,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"fmt"
 	"math/big"
 
 	"github.com/brianliu-sysu/x-chain/types"
@@ -14,9 +13,7 @@ type PrivateKey struct {
 	*ecdsa.PrivateKey
 }
 
-type PublicKey struct {
-	*ecdsa.PublicKey
-}
+type PublicKey []byte
 
 type Signature struct {
 	R, S *big.Int
@@ -30,8 +27,8 @@ func GeneratePrivateKey() *PrivateKey {
 	return &PrivateKey{PrivateKey: privKey}
 }
 
-func (p *PrivateKey) PublicKey() *PublicKey {
-	return &PublicKey{PublicKey: &p.PrivateKey.PublicKey}
+func (p *PrivateKey) PublicKey() PublicKey {
+	return elliptic.MarshalCompressed(elliptic.P256(), p.PrivateKey.PublicKey.X, p.PrivateKey.PublicKey.Y)
 }
 
 func (p *PrivateKey) Sign(data []byte) (*Signature, error) {
@@ -44,14 +41,16 @@ func (p *PrivateKey) Sign(data []byte) (*Signature, error) {
 }
 
 func (p *PublicKey) Address() types.Address {
-	compressed := elliptic.MarshalCompressed(elliptic.P256(), p.PublicKey.X, p.PublicKey.Y)
-	return types.Address(compressed[len(compressed)-20:])
+	return types.Address((*p)[:20])
 }
 
-func (s *Signature) Verify(data []byte, pubKey *PublicKey) error {
-	ok := ecdsa.Verify(pubKey.PublicKey, data[:], s.R, s.S)
-	if !ok {
-		return fmt.Errorf("signature verification failed")
+func (s *Signature) Verify(pubKey PublicKey, data []byte) bool {
+	x, y := elliptic.UnmarshalCompressed(elliptic.P256(), []byte(pubKey))
+	key := &ecdsa.PublicKey{
+		Curve: elliptic.P256(),
+		X:     x,
+		Y:     y,
 	}
-	return nil
+
+	return ecdsa.Verify(key, data[:], s.R, s.S)
 }
