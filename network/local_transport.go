@@ -62,3 +62,10 @@ func (t *LocalTransport) Connect(tr Transport) error {
 	t.peers[peerAddr] = tr.(*LocalTransport)
 	return nil
 }
+
+func (t *LocalTransport) BroadcastMessage(data []byte) error {
+	for _, peer := range t.peers {
+		t.SendMessage(peer.addr, data)
+	}
+	return nil
+}

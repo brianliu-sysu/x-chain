@@ -1,6 +1,7 @@
 package network
 
 import (
+	"bytes"
 	"crypto"
 	"fmt"
 	"os"
@@ -14,9 +15,11 @@ import (
 var defaultBlockTime = time.Second * 10
 
 type ServerOpt struct {
-	Transports []Transport
-	BlockTime  time.Duration
-	PrivateKey *crypto.PrivateKey
+	Transports   []Transport
+	BlockTime    time.Duration
+	PrivateKey   *crypto.PrivateKey
+	DecodeFunc   DecodeFunc
+	RPCProcessor RPCProcessor
 }
 
 type Server struct {
@@ -33,7 +36,11 @@ func NewServer(opts ServerOpt) *Server {
 		opts.BlockTime = defaultBlockTime
 	}
 
-	return &Server{
+	if opts.DecodeFunc == nil {
+		opts.DecodeFunc = DefaultDecodeFunc
+	}
+
+	s := &Server{
 		ServerOpt:   opts,
 		txPool:      NewTxPool(),
 		blockTime:   opts.BlockTime,
@@ -41,6 +48,11 @@ func NewServer(opts ServerOpt) *Server {
 		rpcChan:     make(chan RPC),
 		quit:        make(chan struct{}),
 	}
+
+	if s.RPCProcessor == nil {
+		s.RPCProcessor = s
+	}
+	return s
 }
 
 func (s *Server) Start() error {
@@ -57,7 +69,13 @@ func (s *Server) Start() error {
 	for {
 		select {
 		case rpc := <-s.rpcChan:
-			fmt.Println(rpc.From, " : ", rpc.Payload)
+			data, err := s.DecodeFunc(rpc)
+			if err != nil {
+				logrus.Errorf("failed to decode message: %v", err)
+			}
+			if err := s.RPCProcessor.ProcessMessage(data); err != nil {
+				logrus.Errorf("failed to process message: %v", err)
+			}
 		case <-sig:
 			close(s.quit)
 			return nil
@@ -71,9 +89,6 @@ func (s *Server) Start() error {
 			}
 		}
 	}
-
-	logrus.Infof("server shutdown")
-	return nil
 }
 
 func (s *Server) init() error {
@@ -102,7 +117,20 @@ func (s *Server) CreateBlock() error {
 	return nil
 }
 
-func (s *Server) handleTransactions(tx *core.Transaction) error {
+func (s *Server) ProcessMessage(message *DecodeMessage) error {
+	switch message.Data.(type) {
+	case *core.Transaction:
+		return s.ProcessTransaction(message.Data.(*core.Transaction))
+	case *core.Block:
+		return s.ProcessBlock(message.Data.(*core.Block))
+	case nil:
+		return nil
+	default:
+		return fmt.Errorf("unknown message type: %T", message.Data)
+	}
+}
+
+func (s *Server) ProcessTransaction(tx *core.Transaction) error {
 	if err := tx.Verify(); err != nil {
 		return err
 	}
@@ -113,9 +141,56 @@ func (s *Server) handleTransactions(tx *core.Transaction) error {
 		return nil
 	}
 
+	if tx.FirstSeen() == 0 {
+		tx.SetFirstSeen(time.Now().Unix())
+	}
+
+	go s.broadcastTxMessage(tx)
+
 	if err := s.txPool.AddTransaction(tx); err != nil {
 		return err
 	}
 	logrus.Infof("added transaction to pool: %s", hash)
+	return nil
+}
+
+func (s *Server) ProcessBlock(block *core.Block) error {
+	if err := block.Verify(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *Server) ProcessPing() error {
+	return nil
+}
+
+func (s *Server) ProcessPong() error {
+	return nil
+}
+
+func (s *Server) broadcastTxMessage(tx *core.Transaction) error {
+	buffer := &bytes.Buffer{}
+	err := tx.Encode(core.NewGobTxEncoder(buffer))
+	if err != nil {
+		return fmt.Errorf("failed to encode transaction: %v", err)
+	}
+	message := NewMessage(MessageTypeTransaction, buffer.Bytes())
+	data, err := message.Bytes()
+	if err != nil {
+		logrus.Warnf("failed to get message bytes: %v", err)
+		return err
+	}
+	return s.BroadcastMessage(data)
+}
+
+func (s *Server) BroadcastMessage(data []byte) error {
+	for _, tr := range s.Transports {
+		if err := tr.BroadcastMessage(data); err != nil {
+			logrus.Warnf("failed to broadcast message to %v: %v", tr.Addr(), err)
+			return err
+		}
+	}
 	return nil
 }
